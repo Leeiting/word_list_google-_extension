@@ -3,6 +3,10 @@
 // 所有單字資料（用於搜尋過濾） | All word data (for search filtering)
 let allWords = [];
 
+// 目前排序模式：date（建立日期）、alpha（字母）、random（隨機）
+// Current sort mode: date / alpha / random
+let currentSort = 'date';
+
 // ── 初始化 | Initialize ──────────────────────────────────
 
 function init() {
@@ -15,6 +19,21 @@ function init() {
 
   // 搜尋輸入監聽 | Search input listener
   document.getElementById('searchInput').addEventListener('input', onSearch);
+
+  // 排序按鈕監聽 | Sort button listeners
+  document.querySelectorAll('.btn-sort').forEach(btn => {
+    btn.addEventListener('click', () => {
+      // 更新 active 狀態 | Update active state
+      document.querySelectorAll('.btn-sort').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      currentSort = btn.dataset.sort;
+
+      // 重新渲染（考慮目前搜尋狀態） | Re-render with current search state
+      const filtered = filterWords(document.getElementById('searchInput').value);
+      renderCards(sortWords(filtered));
+    });
+  });
 }
 
 // ── 搜尋 | Search ──────────────────────────────────
@@ -35,12 +54,27 @@ function filterWords(query) {
   );
 }
 
-// 排序：置頂優先，再依建立時間降序 | Sort: pinned first, then by createdAt descending
+// 排序：置頂永遠優先，非置頂依 currentSort 模式排序
+// Sort: pinned always first; non-pinned sorted by currentSort mode
 function sortWords(words) {
-  return [...words].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  const pinned   = words.filter(w => w.pinned);
+  const unpinned = words.filter(w => !w.pinned);
+
+  // 子群組內部排序函式 | Comparator for a group of words
+  function compare(a, b) {
+    if (currentSort === 'alpha') {
+      // 字母升冪 | Alphabetical ascending
+      return a.word.toLowerCase().localeCompare(b.word.toLowerCase());
+    }
+    if (currentSort === 'random') {
+      // 隨機（每次點排序按鈕時重新洗牌） | Random (reshuffled each time sort button is clicked)
+      return Math.random() - 0.5;
+    }
+    // 預設：建立日期降序（最新在前） | Default: newest first
     return b.createdAt - a.createdAt;
-  });
+  }
+
+  return [...pinned.sort(compare), ...unpinned.sort(compare)];
 }
 
 // ── 渲染 | Render ──────────────────────────────────
